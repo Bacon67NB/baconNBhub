@@ -1,0 +1,2058 @@
+local _version = "1.6.54"
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/download/" .. _version .. "/main.lua"))() 
+
+
+
+local Window = WindUI:CreateWindow({
+    Title = "培根通用脚本", -- window title
+    Author = "作者:饥饿培根",
+    Icon = "rbxassetid://99015401750324",
+})
+
+local Dialog = Window:Dialog({
+    Title = "你愿意继续用这个脚本吗？",
+    Buttons = {
+        {
+            Title = "是的",
+            Callback = function()
+                WindUI:Notify({
+    Title = "谢谢宝宝的支持",
+    Content = "来自作者的消息",
+    Icon = "smile", -- lucide icon or "rbxassetid://". optional
+    Duration = 3, -- time in seconds. optional
+})
+            end
+        },
+        {
+            Title = "不要",
+            Callback = function()
+                WindUI:Notify({
+    Title = "你用过我的脚本就行了",
+    Content = "来自作者的消息",
+    Icon = "frown", -- lucide icon or "rbxassetid://". optional
+    Duration = 3, -- time in seconds. optional
+})
+            end
+        }
+    }
+})
+
+local player = Window:Tab({
+    Title = "玩家",
+    Icon = "user", -- optional
+})
+
+local Section = player:Section({
+    Title = "走路"
+})
+
+local SpeedEnabled = false
+local SpeedValue = 16
+
+local Toggle = player:Toggle({
+    Title = "速度开关",
+    Callback = function(state)
+        SpeedEnabled = state
+        if state then
+            game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = SpeedValue
+        else
+            game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = 16
+        end
+    end
+})
+
+local Input = player:Input({
+    Title = "设置速度",
+    Callback = function(value)
+        SpeedValue = tonumber(value) or 16
+        if SpeedEnabled then
+            game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = SpeedValue
+        end
+    end
+})
+
+local Slider = player:Slider({
+    Title = "速度控制",
+    Value = {
+        Min = 0,
+        Max = 1000,
+        Default = 100
+    },
+    Callback = function(value)
+        SpeedValue = tonumber(value) or 16
+        if SpeedEnabled then
+            game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = SpeedValue
+        end
+    end
+})
+
+local Section = player:Section({
+    Title = "跳跃"
+})
+
+local JumpEnabled = false
+local JumpValue = 50
+
+local Toggle = player:Toggle({
+    Title = "跳跃开关",
+    Callback = function(state)
+        JumpEnabled = state
+        if state then
+            game.Players.LocalPlayer.Character.Humanoid.JumpPower = JumpValue
+        else
+            game.Players.LocalPlayer.Character.Humanoid.JumpPower = 50
+        end
+    end
+})
+
+local Input = player:Input({
+    Title = "设置跳跃力",
+    Callback = function(value)
+        JumpValue = tonumber(value) or 50
+        if JumpEnabled then
+            game.Players.LocalPlayer.Character.Humanoid.JumpPower = JumpValue
+        end
+    end
+})
+
+local Slider = player:Slider({
+    Title = "跳跃力控制",
+    Value = {
+        Min = 0,
+        Max = 1000,
+        Default = 50
+    },
+    Callback = function(value)
+        JumpValue = tonumber(value) or 50
+        if JumpEnabled then
+            game.Players.LocalPlayer.Character.Humanoid.JumpPower = JumpValue
+        end
+    end
+})
+
+local Section = player:Section({
+    Title = "人物功能"
+})
+
+local jumpConnection = nil
+
+local Toggle = player:Toggle({
+    Title = "无限跳",
+    Callback = function(state)
+        if state then
+            jumpConnection = game:GetService("UserInputService").JumpRequest:Connect(function()
+                local character = game.Players.LocalPlayer.Character
+                if character then
+                    local humanoid = character:FindFirstChildOfClass("Humanoid")
+                    if humanoid then
+                        humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                    end
+                end
+            end)
+        else
+            if jumpConnection then
+                jumpConnection:Disconnect()
+                jumpConnection = nil
+            end
+            local character = game.Players.LocalPlayer.Character
+            if character then
+                local humanoid = character:FindFirstChildOfClass("Humanoid")
+                if humanoid then
+                    humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+                end
+            end
+        end
+    end
+})
+local Toggle = player:Toggle({
+    Title = "无敌",
+    Callback = function(state)
+        if state then
+            game.Players.LocalPlayer.Character.Humanoid.MaxHealth = math.huge
+            game.Players.LocalPlayer.Character.Humanoid.Health = math.huge
+        else
+            game.Players.LocalPlayer.Character.Humanoid.MaxHealth = 100
+            game.Players.LocalPlayer.Character.Humanoid.Health = 100
+        end
+    end
+})
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+local TeleportHeight = -200000
+local Transparency = 0.7
+local hiddenConnection = nil
+
+local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+local parts = {}
+
+local function collectParts()
+    parts = {}
+    for _, obj in pairs(character:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            table.insert(parts, obj)
+        end
+    end
+end
+
+local function setTransparent()
+    for _, part in pairs(parts) do
+        part.Transparency = Transparency
+    end
+end
+
+local function setVisible()
+    for _, part in pairs(parts) do
+        part.Transparency = 0
+    end
+end
+
+local function startTeleportLoop()
+    hiddenConnection = RunService.Heartbeat:Connect(function()
+        if character and rootPart and humanoid then
+            local originalCF = rootPart.CFrame
+            local originalCamOffset = humanoid.CameraOffset
+            local hiddenCF = originalCF * CFrame.new(0, TeleportHeight, 0)
+
+            rootPart.CFrame = hiddenCF
+            humanoid.CameraOffset = hiddenCF:ToObjectSpace(CFrame.new(originalCF.Position)).Position
+
+            RunService.RenderStepped:Wait()
+
+            rootPart.CFrame = originalCF
+            humanoid.CameraOffset = originalCamOffset
+        end
+    end)
+end
+
+local function stopTeleportLoop()
+    if hiddenConnection then
+        hiddenConnection:Disconnect()
+        hiddenConnection = nil
+    end
+end
+
+collectParts()
+
+local Toggle = player:Toggle({
+    Title = "隐身",
+    Callback = function(state)
+        character = LocalPlayer.Character
+        humanoid = character:WaitForChild("Humanoid")
+        rootPart = character:WaitForChild("HumanoidRootPart")
+        collectParts()
+        if state then
+            setTransparent()
+            startTeleportLoop()
+        else
+            stopTeleportLoop()
+            setVisible()
+            humanoid.CameraOffset = Vector3.new(0, 0, 0)
+        end
+    end
+})
+
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+    character = newChar
+    humanoid = character:WaitForChild("Humanoid")
+    rootPart = character:WaitForChild("HumanoidRootPart")
+    collectParts()
+end)
+
+local noclipConnection = nil
+local noclipEnabled = false
+
+local Toggle = player:Toggle({
+    Title = "穿墙",
+    Callback = function(state)
+        noclipEnabled = state
+        if state then
+            noclipConnection = game:GetService("RunService").Stepped:Connect(function()
+                for _, part in pairs(game.Players.LocalPlayer.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = false
+                    end
+                end
+            end)
+        else
+            if noclipConnection then
+                noclipConnection:Disconnect()
+                noclipConnection = nil
+            end
+            for _, part in pairs(game.Players.LocalPlayer.Character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = true
+                end
+            end
+        end
+    end
+})
+
+local spin = Window:Tab({
+    Title = "旋转",
+    Icon = "tornado", -- optional
+})
+
+local rotationConnection = nil
+local circlesPerSecond = 100
+
+local Toggle = spin:Toggle({
+    Title = "开启旋转",
+    Callback = function(state)
+        if state then
+            local speedDegPerSec = circlesPerSecond * 1
+            rotationConnection = game:GetService("RunService").RenderStepped:Connect(function(dt)
+                local character = game.Players.LocalPlayer.Character
+                if character then
+                    local rootPart = character:FindFirstChild("HumanoidRootPart")
+                    if rootPart then
+                        rootPart.CFrame = rootPart.CFrame * CFrame.Angles(0, math.rad(circlesPerSecond * 360 * dt), 0)
+                    end
+                end
+            end)
+        else
+            if rotationConnection then
+                rotationConnection:Disconnect()
+                rotationConnection = nil
+            end
+        end
+    end
+})
+
+local Input = spin:Input({
+    Title = "旋转速度",
+    Callback = function(value)
+        circlesPerSecond = tonumber(value)
+    end
+})
+
+local fling = Window:Tab({
+    Title = "甩飞",
+    Icon = "bird", -- optional
+})
+
+local Section = fling:Section({
+    Title = "普通甩飞"
+})
+
+
+local flingEnabled = false
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Toggle = fling:Toggle({
+    Title = "碰撞甩飞",
+    Callback = function(state)
+        flingEnabled = state
+        if not state then
+            local lp = Players.LocalPlayer
+            local character = lp.Character
+            if character then
+                local hrp = character:FindFirstChild("HumanoidRootPart")
+                local humanoid = character:FindFirstChildOfClass("Humanoid")
+                if hrp then
+                    hrp.Velocity = Vector3.new(0, 0, 0)
+                end
+                if humanoid then
+                    humanoid.Health = humanoid.MaxHealth
+                end
+            end
+        end
+    end
+})
+
+RunService.Heartbeat:Connect(function()
+    if not flingEnabled then return end
+    local lp = Players.LocalPlayer
+    local hrp = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        local vel = hrp.Velocity
+        hrp.Velocity = vel * 10000 + Vector3.new(0, 10000, 0)
+        RunService.RenderStepped:Wait()
+        hrp.Velocity = vel
+        RunService.Stepped:Wait()
+        hrp.Velocity = vel + Vector3.new(0, 0.1, 0)
+    end
+end)
+
+local Section = fling:Section({
+    Title = "选择甩飞"
+})
+
+local FlingActive = false
+local SelectedTarget = nil
+getgenv().OldPos = nil
+getgenv().FPDH = workspace.FallenPartsDestroyHeight
+
+local function getPlayerNames()
+    local names = {}
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= Players.LocalPlayer then
+            table.insert(names, p.Name)
+        end
+    end
+    return names
+end
+
+local Dropdown = fling:Dropdown({
+    Title = "选择目标",
+    Options = getPlayerNames(),
+    Callback = function(value)
+        SelectedTarget = Players:FindFirstChild(value)
+    end
+})
+
+-- 每秒刷新一次
+task.spawn(function()
+    while true do
+        task.wait(1)
+        Dropdown:Refresh(getPlayerNames())
+    end
+end)
+
+local function SkidFling(TargetPlayer)
+    local lp = Players.LocalPlayer
+    local Character = lp.Character
+    local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+    local RootPart = Humanoid and Humanoid.RootPart
+    local TCharacter = TargetPlayer.Character
+    if not TCharacter then return end
+
+    local THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
+    local TRootPart = THumanoid and THumanoid.RootPart
+    local THead = TCharacter:FindFirstChild("Head")
+    local Accessory = TCharacter:FindFirstChildOfClass("Accessory")
+    local Handle = Accessory and Accessory:FindFirstChild("Handle")
+
+    if not (Character and Humanoid and RootPart) then return end
+
+    if RootPart.Velocity.Magnitude < 50 then
+        getgenv().OldPos = RootPart.CFrame
+    end
+
+    if THumanoid and THumanoid.Sit then return end
+
+    if THead then
+        workspace.CurrentCamera.CameraSubject = THead
+    elseif Handle then
+        workspace.CurrentCamera.CameraSubject = Handle
+    elseif THumanoid then
+        workspace.CurrentCamera.CameraSubject = THumanoid
+    end
+
+    local FPos = function(BasePart, Pos, Ang)
+        RootPart.CFrame = CFrame.new(BasePart.Position) * Pos * Ang
+        Character:SetPrimaryPartCFrame(CFrame.new(BasePart.Position) * Pos * Ang)
+        RootPart.Velocity = Vector3.new(9e7, 9e7 * 10, 9e7)
+        RootPart.RotVelocity = Vector3.new(9e8, 9e8, 9e8)
+    end
+
+    local SFBasePart = function(BasePart)
+        local TimeToWait = 2
+        local Time = tick()
+        local Angle = 0
+        repeat
+            if RootPart and THumanoid and FlingActive then
+                if BasePart.Velocity.Magnitude < 50 then
+                    Angle = Angle + 100
+                    FPos(BasePart, CFrame.new(0, 1.5, 0) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+                    task.wait()
+                    FPos(BasePart, CFrame.new(0, -1.5, 0) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+                    task.wait()
+                else
+                    FPos(BasePart, CFrame.new(0, 1.5, THumanoid.WalkSpeed), CFrame.Angles(math.rad(90), 0, 0))
+                    task.wait()
+                    FPos(BasePart, CFrame.new(0, -1.5, -THumanoid.WalkSpeed), CFrame.Angles(0, 0, 0))
+                    task.wait()
+                end
+            end
+        until Time + TimeToWait < tick() or not FlingActive
+    end
+
+    workspace.FallenPartsDestroyHeight = 0/0
+
+    local BV = Instance.new("BodyVelocity")
+    BV.Parent = RootPart
+    BV.Velocity = Vector3.new(0, 0, 0)
+    BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+
+    Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+
+    if TRootPart then
+        SFBasePart(TRootPart)
+    elseif THead then
+        SFBasePart(THead)
+    elseif Handle then
+        SFBasePart(Handle)
+    end
+
+    BV:Destroy()
+    Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+    workspace.CurrentCamera.CameraSubject = Humanoid
+
+    if getgenv().OldPos then
+        repeat
+            RootPart.CFrame = getgenv().OldPos * CFrame.new(0, 0.5, 0)
+            Character:SetPrimaryPartCFrame(getgenv().OldPos * CFrame.new(0, 0.5, 0))
+            Humanoid:ChangeState("GettingUp")
+            for _, part in pairs(Character:GetChildren()) do
+                if part:IsA("BasePart") then
+                    part.Velocity = Vector3.new(0, 0, 0)
+                    part.RotVelocity = Vector3.new(0, 0, 0)
+                end
+            end
+            task.wait()
+        until (RootPart.Position - getgenv().OldPos.p).Magnitude < 25
+        workspace.FallenPartsDestroyHeight = getgenv().FPDH
+    end
+end
+
+local Toggle = fling:Toggle({
+    Title = "开始甩飞",
+    Callback = function(state)
+        FlingActive = state
+        if state then
+            if not SelectedTarget then
+                FlingActive = false
+                return
+            end
+            coroutine.wrap(function()
+                while FlingActive do
+                    if SelectedTarget and SelectedTarget.Parent then
+                        SkidFling(SelectedTarget)
+                    end
+                    task.wait(0.5)
+                end
+            end)()
+        end
+    end
+})
+
+Players.PlayerRemoving:Connect(function(p)
+    if SelectedTarget == p then
+        SelectedTarget = nil
+        FlingActive = false
+    end
+end)
+
+local esp = Window:Tab({
+    Title = "透视",
+    Icon = "eye", -- optional
+})
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+-- ESP配置（全局存储防止GC）
+_G.ESP_CONFIG = {
+    Enabled = {
+        Line = false,
+        Box = false,
+        Skeleton = false,
+        BoxFill = false,
+        Highlight = false
+    },
+    Color = Color3.fromRGB(255, 0, 0),
+    Objects = {}
+}
+
+local ESP = _G.ESP_CONFIG
+
+-- 创建Drawing对象
+local function CreateDrawing(type, properties)
+    local drawing = Drawing.new(type)
+    for prop, value in pairs(properties) do
+        drawing[prop] = value
+    end
+    return drawing
+end
+
+-- 清理特定玩家的ESP
+local function ClearPlayerESP(player)
+    if ESP.Objects[player] then
+        for typeName, obj in pairs(ESP.Objects[player]) do
+            if typeName == "Box" or typeName == "Skeleton" then
+                for _, line in pairs(obj) do
+                    if line then pcall(function() line:Remove() end) end
+                end
+            elseif typeName == "Highlight" then
+                if obj then pcall(function() obj:Destroy() end) end
+            else
+                if obj then pcall(function() obj:Remove() end) end
+            end
+        end
+        ESP.Objects[player] = nil
+    end
+end
+
+-- 初始化玩家ESP（只创建一次）
+local function InitPlayerESP(player)
+    if player == LocalPlayer then return end
+    if ESP.Objects[player] then return end
+    
+    ESP.Objects[player] = {
+        Line = CreateDrawing("Line", {
+            Thickness = 1.5,
+            Transparency = 1,
+            Visible = false,
+            Color = ESP.Color
+        }),
+        Box = {
+            CreateDrawing("Line", {Thickness = 1, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = 1, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = 1, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = 1, Visible = false, Color = ESP.Color})
+        },
+        BoxFill = CreateDrawing("Square", {
+            Thickness = 1,
+            Filled = true,
+            Transparency = 0.3,
+            Visible = false,
+            Color = ESP.Color,
+            ZIndex = -1
+        }),
+        Skeleton = {
+            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color})
+        },
+        Highlight = nil -- 动态创建Instance
+    }
+end
+
+-- 获取角色部件
+local function GetCharacterParts(character)
+    if not character then return nil end
+    return {
+        Head = character:FindFirstChild("Head"),
+        Root = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso"),
+        UpperTorso = character:FindFirstChild("UpperTorso"),
+        LowerTorso = character:FindFirstChild("LowerTorso"),
+        LeftArm = character:FindFirstChild("LeftUpperArm") or character:FindFirstChild("Left Arm"),
+        RightArm = character:FindFirstChild("RightUpperArm") or character:FindFirstChild("Right Arm"),
+        LeftLeg = character:FindFirstChild("LeftUpperLeg") or character:FindFirstChild("Left Leg"),
+        RightLeg = character:FindFirstChild("RightUpperLeg") or character:FindFirstChild("Right Leg")
+    }
+end
+
+-- 主要渲染循环
+RunService.RenderStepped:Connect(function()
+    for player, objects in pairs(ESP.Objects) do
+        if not player or not player.Parent then
+            ClearPlayerESP(player)
+            continue
+        end
+        
+        local character = player.Character
+        if not character then
+            -- 隐藏所有
+            pcall(function() objects.Line.Visible = false end)
+            for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
+            pcall(function() objects.BoxFill.Visible = false end)
+            for _, line in pairs(objects.Skeleton) do pcall(function() line.Visible = false end) end
+            if objects.Highlight then pcall(function() objects.Highlight.Enabled = false end) end
+            continue
+        end
+        
+        local parts = GetCharacterParts(character)
+        if not parts or not parts.Root or not parts.Head then
+            pcall(function() objects.Line.Visible = false end)
+            for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
+            pcall(function() objects.BoxFill.Visible = false end)
+            for _, line in pairs(objects.Skeleton) do pcall(function() line.Visible = false end) end
+            if objects.Highlight then pcall(function() objects.Highlight.Enabled = false end) end
+            continue
+        end
+        
+        -- 获取屏幕位置
+        local rootPos, rootVisible = Camera:WorldToViewportPoint(parts.Root.Position)
+        local headPos, headVisible = Camera:WorldToViewportPoint(parts.Head.Position + Vector3.new(0, 0.5, 0))
+        
+        if not rootVisible and not headVisible then
+            pcall(function() objects.Line.Visible = false end)
+            for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
+            pcall(function() objects.BoxFill.Visible = false end)
+            for _, line in pairs(objects.Skeleton) do pcall(function() line.Visible = false end) end
+            if objects.Highlight then pcall(function() objects.Highlight.Enabled = false end) end
+            continue
+        end
+        
+        local color = ESP.Color
+        
+        -- ESP Line
+        if ESP.Enabled.Line then
+            pcall(function()
+                objects.Line.Color = color
+                objects.Line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                objects.Line.To = Vector2.new(rootPos.X, rootPos.Y)
+                objects.Line.Visible = true
+            end)
+        else
+            pcall(function() objects.Line.Visible = false end)
+        end
+        
+        -- ESP Box & BoxFill
+        if ESP.Enabled.Box or ESP.Enabled.BoxFill then
+            local distance = (Camera.CFrame.Position - parts.Root.Position).Magnitude
+            local height = math.clamp(6000 / distance, 50, 200)
+            local width = height / 2
+            
+            local topLeft = Vector2.new(rootPos.X - width/2, rootPos.Y - height/2)
+            local topRight = Vector2.new(rootPos.X + width/2, rootPos.Y - height/2)
+            local bottomLeft = Vector2.new(rootPos.X - width/2, rootPos.Y + height/2)
+            local bottomRight = Vector2.new(rootPos.X + width/2, rootPos.Y + height/2)
+            
+            if ESP.Enabled.Box then
+                local lines = {
+                    {topLeft, topRight},
+                    {topRight, bottomRight},
+                    {bottomRight, bottomLeft},
+                    {bottomLeft, topLeft}
+                }
+                
+                for i, line in pairs(objects.Box) do
+                    pcall(function()
+                        line.Color = color
+                        line.From = lines[i][1]
+                        line.To = lines[i][2]
+                        line.Visible = true
+                    end)
+                end
+            else
+                for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
+            end
+            
+            if ESP.Enabled.BoxFill then
+                pcall(function()
+                    objects.BoxFill.Color = color
+                    objects.BoxFill.Position = topLeft
+                    objects.BoxFill.Size = Vector2.new(width, height)
+                    objects.BoxFill.Visible = true
+                end)
+            else
+                pcall(function() objects.BoxFill.Visible = false end)
+            end
+        else
+            for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
+            pcall(function() objects.BoxFill.Visible = false end)
+        end
+        
+        -- ESP Skeleton
+        if ESP.Enabled.Skeleton then
+            local connections = {
+                {parts.Head, parts.UpperTorso or parts.Root},
+                {parts.UpperTorso or parts.Root, parts.LowerTorso or parts.Root},
+                {parts.UpperTorso or parts.Root, parts.LeftArm},
+                {parts.UpperTorso or parts.Root, parts.RightArm},
+                {parts.LowerTorso or parts.Root, parts.LeftLeg},
+                {parts.LowerTorso or parts.Root, parts.RightLeg}
+            }
+            
+            for i, connection in pairs(connections) do
+                if connection[1] and connection[2] then
+                    pcall(function()
+                        local pos1 = Camera:WorldToViewportPoint(connection[1].Position)
+                        local pos2 = Camera:WorldToViewportPoint(connection[2].Position)
+                        local line = objects.Skeleton[i]
+                        line.Color = color
+                        line.From = Vector2.new(pos1.X, pos1.Y)
+                        line.To = Vector2.new(pos2.X, pos2.Y)
+                        line.Visible = true
+                    end)
+                else
+                    pcall(function() objects.Skeleton[i].Visible = false end)
+                end
+            end
+        else
+            for _, line in pairs(objects.Skeleton) do pcall(function() line.Visible = false end) end
+        end
+        
+        -- Highlight
+        if ESP.Enabled.Highlight then
+            if not objects.Highlight or objects.Highlight.Parent ~= character then
+                pcall(function() if objects.Highlight then objects.Highlight:Destroy() end end)
+                objects.Highlight = Instance.new("Highlight")
+                objects.Highlight.Parent = character
+            end
+            pcall(function()
+                objects.Highlight.FillColor = color
+                objects.Highlight.OutlineColor = color
+                objects.Highlight.FillTransparency = 0.5
+                objects.Highlight.OutlineTransparency = 0
+                objects.Highlight.Enabled = true
+            end)
+        else
+            if objects.Highlight then
+                pcall(function() objects.Highlight.Enabled = false end)
+            end
+        end
+    end
+end)
+
+-- 初始化已有玩家
+for _, p in pairs(Players:GetPlayers()) do
+    if p ~= LocalPlayer then
+        InitPlayerESP(p)
+    end
+end
+
+Players.PlayerAdded:Connect(function(p)
+    if p ~= LocalPlayer then
+        InitPlayerESP(p)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    ClearPlayerESP(p)
+end)
+
+esp:Toggle({
+    Title = "ESP Line",
+    Callback = function(state)
+        ESP.Enabled.Line = state
+    end
+})
+
+esp:Toggle({
+    Title = "ESP Box",
+    Callback = function(state)
+        ESP.Enabled.Box = state
+    end
+})
+
+esp:Toggle({
+    Title = "ESP Skeleton",
+    Callback = function(state)
+        ESP.Enabled.Skeleton = state
+    end
+})
+
+esp:Toggle({
+    Title = "ESP Box Filling",
+    Callback = function(state)
+        ESP.Enabled.BoxFill = state
+    end
+})
+
+esp:Toggle({
+    Title = "ESP Highlight",
+    Callback = function(state)
+        ESP.Enabled.Highlight = state
+    end
+})
+
+local Colorpicker = esp:Colorpicker({
+    Title = "Select Color",
+    Callback = function(color)
+        ESP.Color = color
+    end
+})
+
+esp:Input({
+    Title = "ESP 粗度",
+    Callback = function(value)
+        local thickness = tonumber(value) or 1
+        for player, objects in pairs(ESP.Objects) do
+            pcall(function()
+                objects.Line.Thickness = thickness
+                for _, line in pairs(objects.Box) do
+                    line.Thickness = thickness
+                end
+                for _, line in pairs(objects.Skeleton) do
+                    line.Thickness = thickness
+                end
+            end)
+        end
+    end
+})
+
+local RainbowESP = false
+local RainbowConnection = nil
+local SavedESPColor = ESP.Color
+local RainbowSpeed = 0.15
+
+esp:Toggle({
+    Title = "ESP 彩虹渐变",
+    Callback = function(state)
+        RainbowESP = state
+        if state then
+            SavedESPColor = ESP.Color
+            if RainbowConnection then
+                RainbowConnection:Disconnect()
+                RainbowConnection = nil
+            end
+            RainbowConnection = RunService.RenderStepped:Connect(function()
+                ESP.Color = Color3.fromHSV((tick() * RainbowSpeed) % 1, 1, 1)
+            end)
+        else
+            if RainbowConnection then
+                RainbowConnection:Disconnect()
+                RainbowConnection = nil
+            end
+            ESP.Color = SavedESPColor
+        end
+    end
+})
+
+local aimbot = Window:Tab({
+    Title = "自瞄",
+    Icon = "crosshair", -- optional
+})
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+-- Aimbot 配置
+local AimbotConfig = {
+    Enabled = false,
+    Silent = false,
+    TeamCheck = false,
+    VisibleCheck = false,
+    AutoShoot = false,
+    RandomBone = false,
+    WallCheck = false,
+    FOV = 150,
+    Smoothing = 0.1,
+    Part = "Head",
+}
+
+local SelectedTarget = nil
+
+-- FOV Circle
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Visible = false
+FOVCircle.Radius = AimbotConfig.FOV
+FOVCircle.Color = Color3.fromRGB(255, 255, 255)
+FOVCircle.Thickness = 1.5
+FOVCircle.Filled = false
+FOVCircle.NumSides = 64
+FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+
+local ShowFOV = false
+
+-- Functions
+local function GetCharacter(player)
+    return player.Character
+end
+
+local function GetHumanoid(player)
+    local char = GetCharacter(player)
+    if char then return char:FindFirstChildOfClass("Humanoid") end
+end
+
+local function GetRootPart(player)
+    local char = GetCharacter(player)
+    if char then return char:FindFirstChild("HumanoidRootPart") end
+end
+
+local function IsAlive(player)
+    local hum = GetHumanoid(player)
+    return hum and hum.Health > 0
+end
+
+local function IsTeamMate(player)
+    if not AimbotConfig.TeamCheck then return false end
+    return player.Team == LocalPlayer.Team
+end
+
+local function IsVisible(player)
+    local char = GetCharacter(player)
+    if not char then return false end
+    local part = char:FindFirstChild(AimbotConfig.Part) or char:FindFirstChild("HumanoidRootPart")
+    if not part then return false end
+    local ray = Ray.new(Camera.CFrame.Position, (part.Position - Camera.CFrame.Position).Unit * 1000)
+    local hit = workspace:FindPartOnRayWithIgnoreList(ray, {LocalPlayer.Character, Camera})
+    return hit and hit:IsDescendantOf(char)
+end
+
+local function CheckWall(player)
+    local char = GetCharacter(player)
+    if not char then return false end
+    local part = char:FindFirstChild(AimbotConfig.Part) or char:FindFirstChild("HumanoidRootPart")
+    if not part then return false end
+    local ray = Ray.new(Camera.CFrame.Position, (part.Position - Camera.CFrame.Position).Unit * 1000)
+    local hit = workspace:FindPartOnRayWithIgnoreList(ray, {LocalPlayer.Character, Camera})
+    if hit and not hit:IsDescendantOf(char) then
+        return false
+    end
+    return true
+end
+
+local function GetTargetPart(player)
+    local char = GetCharacter(player)
+    if not char then return nil end
+    if AimbotConfig.RandomBone then
+        local bones = {"Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm"}
+        return char:FindFirstChild(bones[math.random(1, #bones)]) or char:FindFirstChild("HumanoidRootPart")
+    end
+    return char:FindFirstChild(AimbotConfig.Part) or char:FindFirstChild("HumanoidRootPart")
+end
+
+local function GetScreenPos(player)
+    local part = GetTargetPart(player)
+    if not part then return nil, nil end
+    local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
+    return Vector2.new(pos.X, pos.Y), onScreen
+end
+
+local function GetDistance(player)
+    local root = GetRootPart(player)
+    local localRoot = GetRootPart(LocalPlayer)
+    if not root or not localRoot then return math.huge end
+    return (root.Position - localRoot.Position).Magnitude
+end
+
+local function GetClosestPlayer()
+    local closest = nil
+    local closestDist = math.huge
+    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        if not IsAlive(player) then continue end
+        if IsTeamMate(player) then continue end
+        if AimbotConfig.VisibleCheck and not IsVisible(player) then continue end
+        if AimbotConfig.WallCheck and not CheckWall(player) then continue end
+
+        local screenPos, onScreen = GetScreenPos(player)
+        if not screenPos or not onScreen then continue end
+
+        local dist = (screenPos - center).Magnitude
+        if dist <= AimbotConfig.FOV and dist < closestDist then
+            closestDist = dist
+            closest = player
+        end
+    end
+
+    return closest
+end
+
+local function AimAt(player)
+    local part = GetTargetPart(player)
+    if not part then return end
+    local targetPos = part.Position
+    if not targetPos then return end
+
+    if AimbotConfig.Silent then
+        local screenPos, onScreen = Camera:WorldToViewportPoint(targetPos)
+        if onScreen then
+            mousemoverel(screenPos.X - Camera.ViewportSize.X / 2, screenPos.Y - Camera.ViewportSize.Y / 2)
+        end
+    else
+        local targetCFrame = CFrame.new(Camera.CFrame.Position, targetPos)
+        Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, AimbotConfig.Smoothing)
+    end
+end
+
+-- Main Loop
+RunService.RenderStepped:Connect(function()
+    if ShowFOV then
+        FOVCircle.Visible = true
+        FOVCircle.Radius = AimbotConfig.FOV
+        FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    else
+        FOVCircle.Visible = false
+    end
+
+    if AimbotConfig.Enabled then
+        local target = GetClosestPlayer()
+        if target and IsAlive(target) then
+            SelectedTarget = target
+            AimAt(target)
+        else
+            SelectedTarget = nil
+        end
+    end
+end)
+
+-- ===== UI =====
+
+aimbot:Section({ Title = "Aimbot" })
+
+aimbot:Toggle({
+    Title = "Enable Aimbot",
+    Callback = function(state)
+        AimbotConfig.Enabled = state
+    end
+})
+
+aimbot:Toggle({
+    Title = "Silent Aim",
+    Callback = function(state)
+        AimbotConfig.Silent = state
+    end
+})
+
+aimbot:Toggle({
+    Title = "Team Check",
+    Callback = function(state)
+        AimbotConfig.TeamCheck = state
+    end
+})
+
+aimbot:Toggle({
+    Title = "Visible Check",
+    Callback = function(state)
+        AimbotConfig.VisibleCheck = state
+    end
+})
+
+aimbot:Toggle({
+    Title = "Wall Check",
+    Callback = function(state)
+        AimbotConfig.WallCheck = state
+    end
+})
+
+aimbot:Toggle({
+    Title = "Random Bone",
+    Callback = function(state)
+        AimbotConfig.RandomBone = state
+    end
+})
+
+aimbot:Toggle({
+    Title = "Show FOV Circle",
+    Callback = function(state)
+        ShowFOV = state
+        FOVCircle.Visible = state
+    end
+})
+
+aimbot:Section({ Title = "Aimbot 设置" })
+
+aimbot:Slider({
+    Title = "FOV 大小",
+    Value = {
+        Min = 10,
+        Max = 500,
+        Default = 150
+    },
+    Callback = function(value)
+        AimbotConfig.FOV = value
+        FOVCircle.Radius = value
+    end
+})
+
+aimbot:Slider({
+    Title = "Smoothing 速度",
+    Value = {
+        Min = 1,
+        Max = 100,
+        Default = 10
+    },
+    Callback = function(value)
+        AimbotConfig.Smoothing = value / 100
+    end
+})
+
+local AimPartDropdown = aimbot:Dropdown({
+    Title = "Aim Part",
+    Default = "Head",
+    Values = {
+        "Head",
+        "HumanoidRootPart",
+        "UpperTorso",
+        "LowerTorso",
+        "LeftUpperArm",
+        "RightUpperArm",
+        "LeftUpperLeg",
+        "RightUpperLeg"
+    },
+    Callback = function(value)
+        AimbotConfig.Part = value
+    end
+})
+
+task.spawn(function()
+    while true do
+        task.wait(27)
+        AimPartDropdown:Refresh({
+            "Head",
+            "HumanoidRootPart",
+            "UpperTorso",
+            "LowerTorso",
+            "LeftUpperArm",
+            "RightUpperArm",
+            "LeftUpperLeg",
+            "RightUpperLeg"
+        })
+    end
+end)
+
+aimbot:Section({ Title = "颜色" })
+
+local SavedFOVColor = FOVCircle.Color
+local RainbowFOV = false
+local RainbowFOVConnection = nil
+
+local Colorpicker = aimbot:Colorpicker({
+    Title = "FOV Circle 颜色",
+    Callback = function(color)
+        if not RainbowFOV then
+            FOVCircle.Color = color
+            SavedFOVColor = color
+        end
+    end
+})
+
+aimbot:Toggle({
+    Title = "FOV Circle 彩虹渐变",
+    Callback = function(state)
+        RainbowFOV = state
+        if state then
+            SavedFOVColor = FOVCircle.Color
+            if RainbowFOVConnection then
+                RainbowFOVConnection:Disconnect()
+                RainbowFOVConnection = nil
+            end
+            RainbowFOVConnection = RunService.RenderStepped:Connect(function()
+                FOVCircle.Color = Color3.fromHSV((tick() * 0.15) % 1, 1, 1)
+            end)
+        else
+            if RainbowFOVConnection then
+                RainbowFOVConnection:Disconnect()
+                RainbowFOVConnection = nil
+            end
+            FOVCircle.Color = SavedFOVColor
+        end
+    end
+})
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then
+        Window:ToggleVisibility()
+    end
+end)
+local fly = Window:Tab({
+    Title = "飞天外挂",
+    Icon = "rbxassetid://5951934169", -- optional
+})
+
+fly:Section({ Title = "无敌少侠飞行" })
+
+local Button = fly:Button({
+    Title = "无敌少侠飞行r6",
+    Callback = function()
+        loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-Invincible-Mark-42041"))()
+    end
+})
+
+local Button = fly:Button({
+    Title = "无敌少侠飞行r15",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/396abc/Script/refs/heads/main/MobileFly.lua"))()
+    end
+})
+
+fly:Section({ Title = "电脑版" })
+
+local Button = fly:Button({
+    Title = "无敌少侠飞行r15 电脑版",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/396abc/Script/refs/heads/main/FlyR15.lua"))()
+    end
+})
+
+fly:Section({ Title = "经典飞行" })
+
+local Button = fly:Button({
+    Title = "Fly gui v3汉化版本",
+    Callback = function()
+        local main = Instance.new("ScreenGui")
+local Frame = Instance.new("Frame")
+local up = Instance.new("TextButton")
+local down = Instance.new("TextButton")
+local onof = Instance.new("TextButton")
+local TextLabel = Instance.new("TextLabel")
+local plus = Instance.new("TextButton")
+local speed = Instance.new("TextLabel")
+local mine = Instance.new("TextButton")
+local closebutton = Instance.new("TextButton")
+local mini = Instance.new("TextButton")
+local mini2 = Instance.new("TextButton")
+
+main.Name = "main"
+main.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+main.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+main.ResetOnSpawn = false
+
+Frame.Parent = main
+Frame.BackgroundColor3 = Color3.fromRGB(163, 255, 137)
+Frame.BorderColor3 = Color3.fromRGB(103, 221, 213)
+Frame.Position = UDim2.new(0.100320168, 0, 0.379746825, 0)
+Frame.Size = UDim2.new(0, 190, 0, 57)
+
+up.Name = "up"
+up.Parent = Frame
+up.BackgroundColor3 = Color3.fromRGB(79, 255, 152)
+up.Size = UDim2.new(0, 44, 0, 28)
+up.Font = Enum.Font.SourceSans
+up.Text = "上升"
+up.TextColor3 = Color3.fromRGB(0, 0, 0)
+up.TextSize = 14.000
+
+down.Name = "down"
+down.Parent = Frame
+down.BackgroundColor3 = Color3.fromRGB(215, 255, 121)
+down.Position = UDim2.new(0, 0, 0.491228074, 0)
+down.Size = UDim2.new(0, 44, 0, 28)
+down.Font = Enum.Font.SourceSans
+down.Text = "下降"
+down.TextColor3 = Color3.fromRGB(0, 0, 0)
+down.TextSize = 14.000
+
+onof.Name = "onof"
+onof.Parent = Frame
+onof.BackgroundColor3 = Color3.fromRGB(255, 249, 74)
+onof.Position = UDim2.new(0.702823281, 0, 0.491228074, 0)
+onof.Size = UDim2.new(0, 56, 0, 28)
+onof.Font = Enum.Font.SourceSans
+onof.Text = "飞行"
+onof.TextColor3 = Color3.fromRGB(0, 0, 0)
+onof.TextSize = 14.000
+
+TextLabel.Parent = Frame
+TextLabel.BackgroundColor3 = Color3.fromRGB(242, 60, 255)
+TextLabel.Position = UDim2.new(0.469327301, 0, 0, 0)
+TextLabel.Size = UDim2.new(0, 100, 0, 28)
+TextLabel.Font = Enum.Font.SourceSans
+TextLabel.Text = "培根飞行"
+TextLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
+TextLabel.TextScaled = true
+TextLabel.TextSize = 14.000
+TextLabel.TextWrapped = true
+
+plus.Name = "plus"
+plus.Parent = Frame
+plus.BackgroundColor3 = Color3.fromRGB(133, 145, 255)
+plus.Position = UDim2.new(0.231578946, 0, 0, 0)
+plus.Size = UDim2.new(0, 45, 0, 28)
+plus.Font = Enum.Font.SourceSans
+plus.Text = "+"
+plus.TextColor3 = Color3.fromRGB(0, 0, 0)
+plus.TextScaled = true
+plus.TextSize = 14.000
+plus.TextWrapped = true
+
+speed.Name = "speed"
+speed.Parent = Frame
+speed.BackgroundColor3 = Color3.fromRGB(255, 85, 0)
+speed.Position = UDim2.new(0.468421042, 0, 0.491228074, 0)
+speed.Size = UDim2.new(0, 44, 0, 28)
+speed.Font = Enum.Font.SourceSans
+speed.Text = "1"
+speed.TextColor3 = Color3.fromRGB(0, 0, 0)
+speed.TextScaled = true
+speed.TextSize = 14.000
+speed.TextWrapped = true
+
+mine.Name = "mine"
+mine.Parent = Frame
+mine.BackgroundColor3 = Color3.fromRGB(123, 255, 247)
+mine.Position = UDim2.new(0.231578946, 0, 0.491228074, 0)
+mine.Size = UDim2.new(0, 45, 0, 29)
+mine.Font = Enum.Font.SourceSans
+mine.Text = "-"
+mine.TextColor3 = Color3.fromRGB(0, 0, 0)
+mine.TextScaled = true
+mine.TextSize = 14.000
+mine.TextWrapped = true
+
+closebutton.Name = "Close"
+closebutton.Parent = main.Frame
+closebutton.BackgroundColor3 = Color3.fromRGB(225, 25, 0)
+closebutton.Font = "SourceSans"
+closebutton.Size = UDim2.new(0, 45, 0, 28)
+closebutton.Text = "X"
+closebutton.TextSize = 30
+closebutton.Position =  UDim2.new(0, 0, -1, 27)
+
+mini.Name = "minimize"
+mini.Parent = main.Frame
+mini.BackgroundColor3 = Color3.fromRGB(192, 150, 230)
+mini.Font = "SourceSans"
+mini.Size = UDim2.new(0, 45, 0, 28)
+mini.Text = "-"
+mini.TextSize = 40
+mini.Position = UDim2.new(0, 44, -1, 27)
+
+mini2.Name = "minimize2"
+mini2.Parent = main.Frame
+mini2.BackgroundColor3 = Color3.fromRGB(192, 150, 230)
+mini2.Font = "SourceSans"
+mini2.Size = UDim2.new(0, 45, 0, 28)
+mini2.Text = "+"
+mini2.TextSize = 40
+mini2.Position = UDim2.new(0, 44, -1, 57)
+mini2.Visible = false
+
+speeds = 1
+
+local speaker = game:GetService("Players").LocalPlayer
+
+local chr = game.Players.LocalPlayer.Character
+local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+
+nowe = false
+
+game:GetService("StarterGui"):SetCore("SendNotification", { 
+	Title = "培根飞行";
+	Text = "作者:饥饿培根";
+	Icon = "rbxthumb://type=Asset&id=5107182114&w=150&h=150"})
+Duration = 5;
+
+Frame.Active = true -- main = gui
+Frame.Draggable = true
+
+onof.MouseButton1Down:connect(function()
+
+	if nowe == true then
+		nowe = false
+
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Flying,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Freefall,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Landed,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Physics,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.PlatformStanding,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Running,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.RunningNoPhysics,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics,true)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming,true)
+		speaker.Character.Humanoid:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
+	else 
+		nowe = true
+
+
+
+		for i = 1, speeds do
+			spawn(function()
+
+				local hb = game:GetService("RunService").Heartbeat	
+
+
+				tpwalking = true
+				local chr = game.Players.LocalPlayer.Character
+				local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+				while tpwalking and hb:Wait() and chr and hum and hum.Parent do
+					if hum.MoveDirection.Magnitude > 0 then
+						chr:TranslateBy(hum.MoveDirection)
+					end
+				end
+
+			end)
+		end
+		game.Players.LocalPlayer.Character.Animate.Disabled = true
+		local Char = game.Players.LocalPlayer.Character
+		local Hum = Char:FindFirstChildOfClass("Humanoid") or Char:FindFirstChildOfClass("AnimationController")
+
+		for i,v in next, Hum:GetPlayingAnimationTracks() do
+			v:AdjustSpeed(0)
+		end
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Flying,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Freefall,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Landed,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Physics,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.PlatformStanding,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Running,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.RunningNoPhysics,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics,false)
+		speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming,false)
+		speaker.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Swimming)
+	end
+
+
+
+
+	if game:GetService("Players").LocalPlayer.Character:FindFirstChildOfClass("Humanoid").RigType == Enum.HumanoidRigType.R6 then
+
+
+
+		local plr = game.Players.LocalPlayer
+		local torso = plr.Character.Torso
+		local flying = true
+		local deb = true
+		local ctrl = {f = 0, b = 0, l = 0, r = 0}
+		local lastctrl = {f = 0, b = 0, l = 0, r = 0}
+		local maxspeed = 50
+		local speed = 0
+
+
+		local bg = Instance.new("BodyGyro", torso)
+		bg.P = 9e4
+		bg.maxTorque = Vector3.new(9e9, 9e9, 9e9)
+		bg.cframe = torso.CFrame
+		local bv = Instance.new("BodyVelocity", torso)
+		bv.velocity = Vector3.new(0,0.1,0)
+		bv.maxForce = Vector3.new(9e9, 9e9, 9e9)
+		if nowe == true then
+			plr.Character.Humanoid.PlatformStand = true
+		end
+		while nowe == true or game:GetService("Players").LocalPlayer.Character.Humanoid.Health == 0 do
+			game:GetService("RunService").RenderStepped:Wait()
+
+			if ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0 then
+				speed = speed+.5+(speed/maxspeed)
+				if speed > maxspeed then
+					speed = maxspeed
+				end
+			elseif not (ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0) and speed ~= 0 then
+				speed = speed-1
+				if speed < 0 then
+					speed = 0
+				end
+			end
+			if (ctrl.l + ctrl.r) ~= 0 or (ctrl.f + ctrl.b) ~= 0 then
+				bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (ctrl.f+ctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(ctrl.l+ctrl.r,(ctrl.f+ctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
+				lastctrl = {f = ctrl.f, b = ctrl.b, l = ctrl.l, r = ctrl.r}
+			elseif (ctrl.l + ctrl.r) == 0 and (ctrl.f + ctrl.b) == 0 and speed ~= 0 then
+				bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (lastctrl.f+lastctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(lastctrl.l+lastctrl.r,(lastctrl.f+lastctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
+			else
+				bv.velocity = Vector3.new(0,0,0)
+			end
+			--	game.Players.LocalPlayer.Character.Animate.Disabled = true
+			bg.cframe = game.Workspace.CurrentCamera.CoordinateFrame * CFrame.Angles(-math.rad((ctrl.f+ctrl.b)*50*speed/maxspeed),0,0)
+		end
+		ctrl = {f = 0, b = 0, l = 0, r = 0}
+		lastctrl = {f = 0, b = 0, l = 0, r = 0}
+		speed = 0
+		bg:Destroy()
+		bv:Destroy()
+		plr.Character.Humanoid.PlatformStand = false
+		game.Players.LocalPlayer.Character.Animate.Disabled = false
+		tpwalking = false
+
+
+
+
+	else
+		local plr = game.Players.LocalPlayer
+		local UpperTorso = plr.Character.UpperTorso
+		local flying = true
+		local deb = true
+		local ctrl = {f = 0, b = 0, l = 0, r = 0}
+		local lastctrl = {f = 0, b = 0, l = 0, r = 0}
+		local maxspeed = 50
+		local speed = 0
+
+
+		local bg = Instance.new("BodyGyro", UpperTorso)
+		bg.P = 9e4
+		bg.maxTorque = Vector3.new(9e9, 9e9, 9e9)
+		bg.cframe = UpperTorso.CFrame
+		local bv = Instance.new("BodyVelocity", UpperTorso)
+		bv.velocity = Vector3.new(0,0.1,0)
+		bv.maxForce = Vector3.new(9e9, 9e9, 9e9)
+		if nowe == true then
+			plr.Character.Humanoid.PlatformStand = true
+		end
+		while nowe == true or game:GetService("Players").LocalPlayer.Character.Humanoid.Health == 0 do
+			wait()
+
+			if ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0 then
+				speed = speed+.5+(speed/maxspeed)
+				if speed > maxspeed then
+					speed = maxspeed
+				end
+			elseif not (ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0) and speed ~= 0 then
+				speed = speed-1
+				if speed < 0 then
+					speed = 0
+				end
+			end
+			if (ctrl.l + ctrl.r) ~= 0 or (ctrl.f + ctrl.b) ~= 0 then
+				bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (ctrl.f+ctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(ctrl.l+ctrl.r,(ctrl.f+ctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
+				lastctrl = {f = ctrl.f, b = ctrl.b, l = ctrl.l, r = ctrl.r}
+			elseif (ctrl.l + ctrl.r) == 0 and (ctrl.f + ctrl.b) == 0 and speed ~= 0 then
+				bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (lastctrl.f+lastctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(lastctrl.l+lastctrl.r,(lastctrl.f+lastctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
+			else
+				bv.velocity = Vector3.new(0,0,0)
+			end
+
+			bg.cframe = game.Workspace.CurrentCamera.CoordinateFrame * CFrame.Angles(-math.rad((ctrl.f+ctrl.b)*50*speed/maxspeed),0,0)
+		end
+		ctrl = {f = 0, b = 0, l = 0, r = 0}
+		lastctrl = {f = 0, b = 0, l = 0, r = 0}
+		speed = 0
+		bg:Destroy()
+		bv:Destroy()
+		plr.Character.Humanoid.PlatformStand = false
+		game.Players.LocalPlayer.Character.Animate.Disabled = false
+		tpwalking = false
+
+
+
+	end
+
+
+
+
+
+end)
+
+local tis
+
+up.MouseButton1Down:connect(function()
+	tis = up.MouseEnter:connect(function()
+		while tis do
+			wait()
+			game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame * CFrame.new(0,1,0)
+		end
+	end)
+end)
+
+up.MouseLeave:connect(function()
+	if tis then
+		tis:Disconnect()
+		tis = nil
+	end
+end)
+
+local dis
+
+down.MouseButton1Down:connect(function()
+	dis = down.MouseEnter:connect(function()
+		while dis do
+			wait()
+			game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame * CFrame.new(0,-1,0)
+		end
+	end)
+end)
+
+down.MouseLeave:connect(function()
+	if dis then
+		dis:Disconnect()
+		dis = nil
+	end
+end)
+
+
+game:GetService("Players").LocalPlayer.CharacterAdded:Connect(function(char)
+	wait(0.7)
+	game.Players.LocalPlayer.Character.Humanoid.PlatformStand = false
+	game.Players.LocalPlayer.Character.Animate.Disabled = false
+
+end)
+
+
+plus.MouseButton1Down:connect(function()
+	speeds = speeds + 1
+	speed.Text = speeds
+	if nowe == true then
+
+
+		tpwalking = false
+		for i = 1, speeds do
+			spawn(function()
+
+				local hb = game:GetService("RunService").Heartbeat	
+
+
+				tpwalking = true
+				local chr = game.Players.LocalPlayer.Character
+				local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+				while tpwalking and hb:Wait() and chr and hum and hum.Parent do
+					if hum.MoveDirection.Magnitude > 0 then
+						chr:TranslateBy(hum.MoveDirection)
+					end
+				end
+
+			end)
+		end
+	end
+end)
+mine.MouseButton1Down:connect(function()
+	if speeds == 1 then
+		speed.Text = 'cannot be less than 1'
+		wait(1)
+		speed.Text = speeds
+	else
+		speeds = speeds - 1
+		speed.Text = speeds
+		if nowe == true then
+			tpwalking = false
+			for i = 1, speeds do
+				spawn(function()
+
+					local hb = game:GetService("RunService").Heartbeat	
+
+
+					tpwalking = true
+					local chr = game.Players.LocalPlayer.Character
+					local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+					while tpwalking and hb:Wait() and chr and hum and hum.Parent do
+						if hum.MoveDirection.Magnitude > 0 then
+							chr:TranslateBy(hum.MoveDirection)
+						end
+					end
+
+				end)
+			end
+		end
+	end
+end)
+
+closebutton.MouseButton1Click:Connect(function()
+	main:Destroy()
+end)
+
+mini.MouseButton1Click:Connect(function()
+	up.Visible = false
+	down.Visible = false
+	onof.Visible = false
+	plus.Visible = false
+	speed.Visible = false
+	mine.Visible = false
+	mini.Visible = false
+	mini2.Visible = true
+	main.Frame.BackgroundTransparency = 1
+	closebutton.Position =  UDim2.new(0, 0, -1, 57)
+end)
+
+mini2.MouseButton1Click:Connect(function()
+	up.Visible = true
+	down.Visible = true
+	onof.Visible = true
+	plus.Visible = true
+	speed.Visible = true
+	mine.Visible = true
+	mini.Visible = true
+	mini2.Visible = false
+	main.Frame.BackgroundTransparency = 0 
+	closebutton.Position =  UDim2.new(0, 0, -1, 27)
+end)
+    end
+})
+
+fly:Section({ Title = "自带飞行" })
+
+local FlyEnabled = false
+local FlySpeed = 50
+local FlySmoothness = 0.2
+local FlyConnection = nil
+local BodyVelocity = nil
+local BodyGyro = nil
+
+local function StartFly()
+    local character = Players.LocalPlayer.Character
+    if not character then return end
+    local rootPart = character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not rootPart or not humanoid then return end
+
+    humanoid.PlatformStand = true
+
+    BodyVelocity = Instance.new("BodyVelocity")
+    BodyVelocity.Velocity = Vector3.new(0, 0, 0)
+    BodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+    BodyVelocity.Parent = rootPart
+
+    BodyGyro = Instance.new("BodyGyro")
+    BodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+    BodyGyro.P = 10000
+    BodyGyro.Parent = rootPart
+
+    FlyConnection = RunService.RenderStepped:Connect(function()
+        if not FlyEnabled then return end
+        local character = Players.LocalPlayer.Character
+        if not character then return end
+        local rootPart = character:FindFirstChild("HumanoidRootPart")
+        if not rootPart then return end
+
+        local moveDirection = Vector3.new(0, 0, 0)
+        local camCFrame = Camera.CFrame
+
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+            moveDirection = moveDirection + camCFrame.LookVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+            moveDirection = moveDirection - camCFrame.LookVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+            moveDirection = moveDirection - camCFrame.RightVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+            moveDirection = moveDirection + camCFrame.RightVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+            moveDirection = moveDirection + Vector3.new(0, 1, 0)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+            moveDirection = moveDirection - Vector3.new(0, 1, 0)
+        end
+
+        if moveDirection.Magnitude > 0 then
+            moveDirection = moveDirection.Unit
+        end
+
+        BodyVelocity.Velocity = BodyVelocity.Velocity:Lerp(moveDirection * FlySpeed, FlySmoothness)
+        BodyGyro.CFrame = camCFrame
+    end)
+end
+
+local function StopFly()
+    local character = Players.LocalPlayer.Character
+    if not character then return end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.PlatformStand = false
+    end
+
+    if FlyConnection then
+        FlyConnection:Disconnect()
+        FlyConnection = nil
+    end
+
+    if BodyVelocity then
+        BodyVelocity:Destroy()
+        BodyVelocity = nil
+    end
+
+    if BodyGyro then
+        BodyGyro:Destroy()
+        BodyGyro = nil
+    end
+end
+
+
+fly:Toggle({
+    Title = "飞行",
+    Callback = function(state)
+        FlyEnabled = state
+        if state then
+            StartFly()
+        else
+            StopFly()
+        end
+    end
+})
+
+fly:Input({
+    Title = "飞行速度",
+    Callback = function(value)
+        FlySpeed = tonumber(value) or 50
+    end
+})
+
+fly:Input({
+    Title = "飞行丝滑度",
+    Callback = function(value)
+        FlySmoothness = tonumber(value) or 0.2
+    end
+})
+
+local tp = Window:Tab({
+    Title = "传送",
+    Icon = "map-pin", -- optional
+})
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+local FollowConnection = nil
+local TeleportTarget = nil
+
+local function getPlayerNames()
+    local names = {}
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            table.insert(names, p.Name)
+        end
+    end
+    return names
+end
+
+local TeleportDropdown = tp:Dropdown({
+    Title = "选择传送目标",
+    Values = getPlayerNames(),
+    Callback = function(selected)
+        TeleportTarget = Players:FindFirstChild(selected)
+    end
+})
+
+-- 每秒刷新玩家列表
+task.spawn(function()
+    while true do
+        task.wait(1)
+        TeleportDropdown:Refresh(getPlayerNames())
+    end
+end)
+
+local function teleportToTarget()
+    if TeleportTarget and TeleportTarget.Character then
+        local targetRoot = TeleportTarget.Character:FindFirstChild("HumanoidRootPart")
+        local localChar = LocalPlayer.Character
+        local localRoot = localChar and localChar:FindFirstChild("HumanoidRootPart")
+        if targetRoot and localRoot then
+            localRoot.CFrame = targetRoot.CFrame + Vector3.new(0, 3, 0)
+        end
+    end
+end
+
+tp:Button({
+    Title = "传送到目标",
+    Callback = teleportToTarget
+})
+
+tp:Toggle({
+    Title = "持续跟随目标",
+    Callback = function(state)
+        if FollowConnection then
+            FollowConnection:Disconnect()
+            FollowConnection = nil
+        end
+
+        if state then
+            FollowConnection = RunService.Heartbeat:Connect(function()
+                teleportToTarget()
+            end)
+        end
+    end
+})
+
+-- 断开连接时清理
+LocalPlayer.CharacterRemoving:Connect(function()
+    if FollowConnection then
+        FollowConnection:Disconnect()
+        FollowConnection = nil
+    end
+end)
+
+local mucis = Window:Tab({
+    Title = "播放器",
+    Icon = "music", -- optional
+})
+
+local MusicEnabled = false
+local MusicId = ""
+local MusicVolume = 0.5
+
+local RecommendedMusic = {
+    ["Rain Sound"] = "131761137",
+    ["Tacon"] = "1845594608",
+    ["Lofi Hip Hop"] = "1837849285",
+    ["Chill Vibes"] = "1843501877",
+    ["Nature Sounds"] = "130776612",
+    ["Ocean Waves"] = "131070694",
+    ["Piano Melody"] = "1845848195",
+    ["Relaxing Music"] = "1836889513",
+    ["Night Jazz"] = "1843754279",
+    ["Epic Music"] = "1843244455",
+}
+
+-- Sound放在Camera里面才能正常播放
+local Sound = Instance.new("Sound")
+Sound.Parent = game:GetService("SoundService")
+Sound.Volume = MusicVolume
+Sound.Looped = false
+Sound.RollOffMaxDistance = 10000
+
+player:Section({ Title = "音乐播放器" })
+
+local MusicNames = {}
+for name, _ in pairs(RecommendedMusic) do
+    table.insert(MusicNames, name)
+end
+
+mucis:Dropdown({
+    Title = "推荐音乐",
+    Values = MusicNames,
+    Callback = function(selected)
+        local id = RecommendedMusic[selected]
+        if id then
+            MusicId = id
+            Sound.SoundId = "rbxassetid://" .. MusicId
+            Sound.Volume = MusicVolume
+            Sound:Play()
+        end
+    end
+})
+
+mucis:Input({
+    Title = "Music ID",
+    Callback = function(value)
+        local num = tonumber(value)
+        if num then
+            MusicId = tostring(num)
+            Sound.SoundId = "rbxassetid://" .. MusicId
+        end
+    end
+})
+
+mucis:Input({
+    Title = "音量大小 (0-1)",
+    Callback = function(value)
+        local num = tonumber(value)
+        if num then
+            MusicVolume = math.clamp(num, 0, 1)
+            Sound.Volume = MusicVolume
+        end
+    end
+})
+
+mucis:Toggle({
+    Title = "重复播放",
+    Callback = function(state)
+        MusicEnabled = state
+        if state then
+            if MusicId == "" then return end
+            Sound.SoundId = "rbxassetid://" .. MusicId
+            Sound.Volume = MusicVolume
+            Sound.Looped = true
+            Sound:Play()
+        else
+            Sound.Looped = false
+            Sound:Stop()
+        end
+    end
+})
+
+mucis:Button({
+    Title = "单次播放",
+    Callback = function()
+        if MusicId == "" then return end
+        Sound.SoundId = "rbxassetid://" .. MusicId
+        Sound.Volume = MusicVolume
+        Sound.Looped = false
+        Sound:Play()
+    end
+})
+
+mucis:Button({
+    Title = "暂停",
+    Callback = function()
+        Sound:Pause()
+    end
+})
+
+mucis:Button({
+    Title = "继续播放",
+    Callback = function()
+        Sound:Resume()
+    end
+})
