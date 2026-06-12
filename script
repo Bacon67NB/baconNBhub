@@ -2,12 +2,13 @@ local _version = "1.6.54"
 local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/download/" .. _version .. "/main.lua"))() 
 
 
-
 local Window = WindUI:CreateWindow({
     Title = "培根通用脚本", -- window title
     Author = "作者:饥饿培根",
     Icon = "rbxassetid://99015401750324",
 })
+
+
 
 local Dialog = Window:Dialog({
     Title = "你愿意继续用这个脚本吗？",
@@ -549,7 +550,6 @@ local RunService = game:GetService("RunService")
 local Camera = workspace.CurrentCamera
 local LocalPlayer = Players.LocalPlayer
 
--- ESP配置（全局存储防止GC）
 _G.ESP_CONFIG = {
     Enabled = {
         Line = false,
@@ -559,12 +559,12 @@ _G.ESP_CONFIG = {
         Highlight = false
     },
     Color = Color3.fromRGB(255, 0, 0),
+    Thickness = 1.5,
     Objects = {}
 }
 
 local ESP = _G.ESP_CONFIG
 
--- 创建Drawing对象
 local function CreateDrawing(type, properties)
     local drawing = Drawing.new(type)
     for prop, value in pairs(properties) do
@@ -573,7 +573,6 @@ local function CreateDrawing(type, properties)
     return drawing
 end
 
--- 清理特定玩家的ESP
 local function ClearPlayerESP(player)
     if ESP.Objects[player] then
         for typeName, obj in pairs(ESP.Objects[player]) do
@@ -591,23 +590,22 @@ local function ClearPlayerESP(player)
     end
 end
 
--- 初始化玩家ESP（只创建一次）
 local function InitPlayerESP(player)
     if player == LocalPlayer then return end
     if ESP.Objects[player] then return end
-    
+
     ESP.Objects[player] = {
         Line = CreateDrawing("Line", {
-            Thickness = 1.5,
+            Thickness = ESP.Thickness,
             Transparency = 1,
             Visible = false,
             Color = ESP.Color
         }),
         Box = {
-            CreateDrawing("Line", {Thickness = 1, Visible = false, Color = ESP.Color}),
-            CreateDrawing("Line", {Thickness = 1, Visible = false, Color = ESP.Color}),
-            CreateDrawing("Line", {Thickness = 1, Visible = false, Color = ESP.Color}),
-            CreateDrawing("Line", {Thickness = 1, Visible = false, Color = ESP.Color})
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color})
         },
         BoxFill = CreateDrawing("Square", {
             Thickness = 1,
@@ -618,18 +616,17 @@ local function InitPlayerESP(player)
             ZIndex = -1
         }),
         Skeleton = {
-            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
-            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
-            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
-            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
-            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color}),
-            CreateDrawing("Line", {Thickness = 1.5, Visible = false, Color = ESP.Color})
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color}),
+            CreateDrawing("Line", {Thickness = ESP.Thickness, Visible = false, Color = ESP.Color})
         },
-        Highlight = nil -- 动态创建Instance
+        Highlight = nil
     }
 end
 
--- 获取角色部件
 local function GetCharacterParts(character)
     if not character then return nil end
     return {
@@ -644,17 +641,31 @@ local function GetCharacterParts(character)
     }
 end
 
--- 主要渲染循环
+task.spawn(function()
+    while true do
+        task.wait(1)
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then
+                if not ESP.Objects[p] then
+                    InitPlayerESP(p)
+                end
+            end
+        end
+    end
+end)
+
+-- 用RenderStepped保证每帧更新无延迟
 RunService.RenderStepped:Connect(function()
+    local color = ESP.Color
+
     for player, objects in pairs(ESP.Objects) do
         if not player or not player.Parent then
             ClearPlayerESP(player)
             continue
         end
-        
+
         local character = player.Character
         if not character then
-            -- 隐藏所有
             pcall(function() objects.Line.Visible = false end)
             for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
             pcall(function() objects.BoxFill.Visible = false end)
@@ -662,7 +673,7 @@ RunService.RenderStepped:Connect(function()
             if objects.Highlight then pcall(function() objects.Highlight.Enabled = false end) end
             continue
         end
-        
+
         local parts = GetCharacterParts(character)
         if not parts or not parts.Root or not parts.Head then
             pcall(function() objects.Line.Visible = false end)
@@ -672,45 +683,52 @@ RunService.RenderStepped:Connect(function()
             if objects.Highlight then pcall(function() objects.Highlight.Enabled = false end) end
             continue
         end
-        
-        -- 获取屏幕位置
-        local rootPos, rootVisible = Camera:WorldToViewportPoint(parts.Root.Position)
-        local headPos, headVisible = Camera:WorldToViewportPoint(parts.Head.Position + Vector3.new(0, 0.5, 0))
-        
-        if not rootVisible and not headVisible then
+
+        -- 直接用WorldToScreenPoint减少延迟
+        local rootPos, rootOnScreen = Camera:WorldToScreenPoint(parts.Root.Position)
+        local headPos, headOnScreen = Camera:WorldToScreenPoint(parts.Head.Position + Vector3.new(0, 0.5, 0))
+
+        -- ESP Line
+        if ESP.Enabled.Line then
+            pcall(function()
+                local directionToTarget = (parts.Root.Position - Camera.CFrame.Position).Unit
+                local dotProduct = directionToTarget:Dot(Camera.CFrame.LookVector)
+                local angle = math.deg(math.acos(math.clamp(dotProduct, -1, 1)))
+                if angle < 90 then
+                    local clampedX = math.clamp(rootPos.X, 0, Camera.ViewportSize.X)
+                    local clampedY = math.clamp(rootPos.Y, 0, Camera.ViewportSize.Y)
+                    objects.Line.Color = color
+                    objects.Line.Thickness = ESP.Thickness
+                    objects.Line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                    objects.Line.To = Vector2.new(clampedX, clampedY)
+                    objects.Line.Visible = true
+                else
+                    objects.Line.Visible = false
+                end
+            end)
+        else
             pcall(function() objects.Line.Visible = false end)
+        end
+
+        if not rootOnScreen and not headOnScreen then
             for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
             pcall(function() objects.BoxFill.Visible = false end)
             for _, line in pairs(objects.Skeleton) do pcall(function() line.Visible = false end) end
             if objects.Highlight then pcall(function() objects.Highlight.Enabled = false end) end
             continue
         end
-        
-        local color = ESP.Color
-        
-        -- ESP Line
-        if ESP.Enabled.Line then
-            pcall(function()
-                objects.Line.Color = color
-                objects.Line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
-                objects.Line.To = Vector2.new(rootPos.X, rootPos.Y)
-                objects.Line.Visible = true
-            end)
-        else
-            pcall(function() objects.Line.Visible = false end)
-        end
-        
+
         -- ESP Box & BoxFill
         if ESP.Enabled.Box or ESP.Enabled.BoxFill then
             local distance = (Camera.CFrame.Position - parts.Root.Position).Magnitude
             local height = math.clamp(6000 / distance, 50, 200)
             local width = height / 2
-            
+
             local topLeft = Vector2.new(rootPos.X - width/2, rootPos.Y - height/2)
             local topRight = Vector2.new(rootPos.X + width/2, rootPos.Y - height/2)
             local bottomLeft = Vector2.new(rootPos.X - width/2, rootPos.Y + height/2)
             local bottomRight = Vector2.new(rootPos.X + width/2, rootPos.Y + height/2)
-            
+
             if ESP.Enabled.Box then
                 local lines = {
                     {topLeft, topRight},
@@ -718,10 +736,10 @@ RunService.RenderStepped:Connect(function()
                     {bottomRight, bottomLeft},
                     {bottomLeft, topLeft}
                 }
-                
                 for i, line in pairs(objects.Box) do
                     pcall(function()
                         line.Color = color
+                        line.Thickness = ESP.Thickness
                         line.From = lines[i][1]
                         line.To = lines[i][2]
                         line.Visible = true
@@ -730,7 +748,7 @@ RunService.RenderStepped:Connect(function()
             else
                 for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
             end
-            
+
             if ESP.Enabled.BoxFill then
                 pcall(function()
                     objects.BoxFill.Color = color
@@ -745,7 +763,7 @@ RunService.RenderStepped:Connect(function()
             for _, line in pairs(objects.Box) do pcall(function() line.Visible = false end) end
             pcall(function() objects.BoxFill.Visible = false end)
         end
-        
+
         -- ESP Skeleton
         if ESP.Enabled.Skeleton then
             local connections = {
@@ -756,14 +774,15 @@ RunService.RenderStepped:Connect(function()
                 {parts.LowerTorso or parts.Root, parts.LeftLeg},
                 {parts.LowerTorso or parts.Root, parts.RightLeg}
             }
-            
+
             for i, connection in pairs(connections) do
                 if connection[1] and connection[2] then
                     pcall(function()
-                        local pos1 = Camera:WorldToViewportPoint(connection[1].Position)
-                        local pos2 = Camera:WorldToViewportPoint(connection[2].Position)
+                        local pos1 = Camera:WorldToScreenPoint(connection[1].Position)
+                        local pos2 = Camera:WorldToScreenPoint(connection[2].Position)
                         local line = objects.Skeleton[i]
                         line.Color = color
+                        line.Thickness = ESP.Thickness
                         line.From = Vector2.new(pos1.X, pos1.Y)
                         line.To = Vector2.new(pos2.X, pos2.Y)
                         line.Visible = true
@@ -775,7 +794,7 @@ RunService.RenderStepped:Connect(function()
         else
             for _, line in pairs(objects.Skeleton) do pcall(function() line.Visible = false end) end
         end
-        
+
         -- Highlight
         if ESP.Enabled.Highlight then
             if not objects.Highlight or objects.Highlight.Parent ~= character then
@@ -798,7 +817,6 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- 初始化已有玩家
 for _, p in pairs(Players:GetPlayers()) do
     if p ~= LocalPlayer then
         InitPlayerESP(p)
@@ -807,6 +825,11 @@ end
 
 Players.PlayerAdded:Connect(function(p)
     if p ~= LocalPlayer then
+        p.CharacterAdded:Connect(function()
+            task.wait(0.5)
+            InitPlayerESP(p)
+        end)
+        task.wait(0.5)
         InitPlayerESP(p)
     end
 end)
@@ -814,6 +837,8 @@ end)
 Players.PlayerRemoving:Connect(function(p)
     ClearPlayerESP(p)
 end)
+
+-- UI
 
 esp:Toggle({
     Title = "ESP Line",
@@ -850,10 +875,18 @@ esp:Toggle({
     end
 })
 
+local RainbowESP = false
+local RainbowConnection = nil
+local SavedESPColor = ESP.Color
+local RainbowSpeed = 0.15
+
 local Colorpicker = esp:Colorpicker({
     Title = "Select Color",
     Callback = function(color)
-        ESP.Color = color
+        if not RainbowESP then
+            ESP.Color = color
+            SavedESPColor = color
+        end
     end
 })
 
@@ -861,7 +894,8 @@ esp:Input({
     Title = "ESP 粗度",
     Callback = function(value)
         local thickness = tonumber(value) or 1
-        for player, objects in pairs(ESP.Objects) do
+        ESP.Thickness = thickness
+        for _, objects in pairs(ESP.Objects) do
             pcall(function()
                 objects.Line.Thickness = thickness
                 for _, line in pairs(objects.Box) do
@@ -874,11 +908,6 @@ esp:Input({
         end
     end
 })
-
-local RainbowESP = false
-local RainbowConnection = nil
-local SavedESPColor = ESP.Color
-local RainbowSpeed = 0.15
 
 esp:Toggle({
     Title = "ESP 彩虹渐变",
@@ -913,7 +942,6 @@ local UserInputService = game:GetService("UserInputService")
 local Camera = workspace.CurrentCamera
 local LocalPlayer = Players.LocalPlayer
 
--- Aimbot 配置
 local AimbotConfig = {
     Enabled = false,
     Silent = false,
@@ -923,13 +951,12 @@ local AimbotConfig = {
     RandomBone = false,
     WallCheck = false,
     FOV = 150,
-    Smoothing = 0.1,
+    Smoothing = 0.02,
     Part = "Head",
 }
 
 local SelectedTarget = nil
 
--- FOV Circle
 local FOVCircle = Drawing.new("Circle")
 FOVCircle.Visible = false
 FOVCircle.Radius = AimbotConfig.FOV
@@ -941,7 +968,6 @@ FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.
 
 local ShowFOV = false
 
--- Functions
 local function GetCharacter(player)
     return player.Character
 end
@@ -1055,7 +1081,6 @@ local function AimAt(player)
     end
 end
 
--- Main Loop
 RunService.RenderStepped:Connect(function()
     if ShowFOV then
         FOVCircle.Visible = true
@@ -1073,6 +1098,8 @@ RunService.RenderStepped:Connect(function()
         else
             SelectedTarget = nil
         end
+    else
+        SelectedTarget = nil
     end
 end)
 
@@ -1137,7 +1164,8 @@ aimbot:Slider({
     Value = {
         Min = 10,
         Max = 500,
-        Default = 150
+        Default = 150,
+        Decimals = 0
     },
     Callback = function(value)
         AimbotConfig.FOV = value
@@ -1148,12 +1176,13 @@ aimbot:Slider({
 aimbot:Slider({
     Title = "Smoothing 速度",
     Value = {
-        Min = 1,
-        Max = 100,
-        Default = 10
+        Min = 0.1,
+        Max = 10,
+        Default = 5,
+        Decimals = 1
     },
     Callback = function(value)
-        AimbotConfig.Smoothing = value / 100
+        AimbotConfig.Smoothing = 1 / (value * 10)
     end
 })
 
@@ -1230,12 +1259,6 @@ aimbot:Toggle({
     end
 })
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then
-        Window:ToggleVisibility()
-    end
-end)
 local fly = Window:Tab({
     Title = "飞天外挂",
     Icon = "rbxassetid://5951934169", -- optional
